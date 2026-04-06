@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FashionHub Portfolio</title>
+<style>
+  /* General */
+  html { scroll-behavior: smooth; }
+  body { font-family: Arial, sans-serif; margin:0; background:#fefefe; color:#333; }
+  
+  /* Header Nav */
+  header{position:sticky; top:0; background:#fff; display:flex; justify-content:space-between; align-items:center; padding:1rem 2rem; box-shadow:0 2px 8px rgba(0,0,0,0.15); z-index:10;}
+  header h1{color:#ff4d6d; cursor:pointer;}
+  nav button{margin-left:10px;padding:0.5rem 1rem;border:none;background:#ff4d6d;color:white;border-radius:5px;cursor:pointer;transition:0.3s;}
+  nav button:hover{background:#ff1a3c; transform:scale(1.05);}
+  
+  /* Sections */
+  main{padding:2rem;}
+  section{margin-top:3rem; opacity:0; transition: opacity 1s, transform 1s; transform: translateY(20px);}
+  section.visible{opacity:1; transform: translateY(0);}
+  h2{color:#ff4d6d; text-align:center; margin-bottom:1rem;}
+  
+  /* Product Grid */
+  .products{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:1.5rem;}
+  .product-card{background:#fff; border-radius:12px; padding:1rem; text-align:center; box-shadow:0 2px 10px rgba(0,0,0,0.12); transition: transform 0.3s, box-shadow 0.3s;}
+  .product-card:hover{transform:translateY(-5px) scale(1.05); box-shadow:0 8px 20px rgba(0,0,0,0.2);}
+  .product-card img{width:100%; border-radius:10px; transition: transform 0.3s;}
+  .product-card img:hover{transform: scale(1.05);}
+  .product-card h3{margin:0.5rem 0;}
+  .product-card p{font-weight:bold;}
+  .product-card button{margin-top:0.5rem;padding:0.5rem 1rem;border:none;background:#ff4d6d;color:white;border-radius:5px;cursor:pointer; transition:0.3s;}
+  .product-card button:hover{background:#ff1a3c; transform:scale(1.05);}
+  
+  /* Floating Cart */
+  #cart-panel{position:fixed; top:0; right:-400px; width:350px; height:100%; background:#fff; box-shadow:-4px 0 20px rgba(0,0,0,0.2); padding:1rem; overflow-y:auto; transition:right 0.5s; z-index:11; border-radius:10px 0 0 10px;}
+  #cart-panel.open{right:0;}
+  #cart-panel h3{margin-top:0;}
+  #cart-panel ul{list-style:none; padding:0;}
+  #cart-panel li{display:flex; justify-content:space-between; padding:0.5rem 0; border-bottom:1px solid #eee;}
+  #cart-panel button{padding:0.3rem 0.5rem; border:none; background:#ff4d6d; color:white; border-radius:5px; cursor:pointer;}
+  #cart-panel button:hover{background:#ff1a3c; transform:scale(1.05);}
+  #cart-btn{position:fixed; top:50%; right:10px; padding:1rem 1.2rem; background:#ff4d6d; color:white; border:none; border-radius:50px; cursor:pointer; z-index:12; transform:translateY(-50%); transition: transform 0.3s;}
+  #cart-btn:hover{transform:translateY(-50%) scale(1.1); background:#ff1a3c;}
+  
+  /* Portfolio & Contact */
+  #portfolio p, #contacts p{line-height:1.6; text-align:center; transition: color 0.3s;}
+  #contacts p:hover{color:#ff4d6d; cursor:pointer;}
+</style>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc, updateDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
+
+// Firebase Config
+const firebaseConfig = {
+  apiKey: "AIzaSyCOL-QfT-adJUU0f9sgRFgLiGDbBdSU0qY",
+  authDomain: "fashion-hub-6fac4.firebaseapp.com",
+  projectId: "fashion-hub-6fac4",
+  storageBucket: "fashion-hub-6fac4.firebasestorage.app",
+  messagingSenderId: "527588236009",
+  appId: "1:527588236009:web:a821357f21cb637014ae78"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let currentUser=null;
+const products=[
+  {id:1,name:"Red Dress",price:3000,image:"https://i.ibb.co/3m6jzjF/red-dress.jpg"},
+  {id:2,name:"Blue Jeans",price:2500,image:"https://i.ibb.co/j6C5qzT/blue-jeans.jpg"},
+  {id:3,name:"Sneakers",price:3500,image:"https://i.ibb.co/dG0XKkb/sneakers.jpg"},
+  {id:4,name:"Handbag",price:4000,image:"https://i.ibb.co/cD3L5MP/handbag.jpg"}
+];
+
+// Products Grid
+const productsContainer=document.createElement('div');
+productsContainer.className="products";
+document.addEventListener("DOMContentLoaded",()=>{
+  document.querySelector("main").appendChild(productsContainer);
+  products.forEach((product,index)=>{
+    const div=document.createElement('div');
+    div.className="product-card";
+    div.innerHTML=`
+      <img src="${product.image}" alt="${product.name}">
+      <h3>${product.name}</h3>
+      <p>Ksh ${product.price}</p>
+      <button>Add to Cart</button>
+    `;
+    div.querySelector("button").onclick=async()=>{
+      if(!currentUser){alert("Please login first!"); return;}
+      const cartRef = doc(db,"carts",currentUser.uid);
+      await updateDoc(cartRef,{items:arrayUnion(product)});
+      div.querySelector("button").innerText="Added ✓";
+      div.querySelector("button").style.background="#1abc9c";
+      setTimeout(()=>{div.querySelector("button").innerText="Add to Cart"; div.querySelector("button").style.background="#ff4d6d";},1000);
+      loadCart();
+    };
+    productsContainer.appendChild(div);
+    setTimeout(()=>div.classList.add('visible'),index*200);
+  });
+});
+
+// Floating Cart
+const cartPanel=document.createElement('div'); cartPanel.id="cart-panel"; document.body.appendChild(cartPanel);
+const cartBtn=document.createElement('button'); cartBtn.id="cart-btn"; cartBtn.innerText="Cart"; document.body.appendChild(cartBtn);
+cartBtn.onclick=()=>cartPanel.classList.toggle('open');
+
+async function loadCart(){
+  if(!currentUser){cartPanel.innerHTML="Please login to see cart."; return;}
+  const cartSnap = await getDoc(doc(db,"carts",currentUser.uid));
+  const items = cartSnap.exists()?cartSnap.data().items:[];
+  let total=0;
+  cartPanel.innerHTML="<h3>Your Cart</h3><ul>"+items.map((item,index)=>{
+    total+=item.price;
+    return `<li>${item.name} - Ksh ${item.price} <button onclick="removeItem(${index})">Remove</button></li>`;
+  }).join('')+"</ul><h3>Total: Ksh "+total+"</h3><button onclick='checkout()'>Checkout</button>";
+}
+window.removeItem=async(index)=>{
+  const cartRef = doc(db,"carts",currentUser.uid);
+  const cartSnap = await getDoc(cartRef);
+  let items = cartSnap.data().items;
+  items.splice(index,1);
+  await updateDoc(cartRef,{items});
+  loadCart();
+};
+window.checkout=async()=>{
+  const cartRef = doc(db,"carts",currentUser.uid);
+  const cartSnap = await getDoc(cartRef);
+  const items = cartSnap.data().items;
+  if(items.length===0){alert("Cart is empty!"); return;}
+  await updateDoc(cartRef,{items:[]});
+  alert("Checkout successful!");
+  loadCart();
+};
+
+// Scroll Fade-in for sections
+const sections=document.querySelectorAll('section'); window.addEventListener('scroll',()=>{sections.forEach(s=>{const top=s.getBoundingClientRect().top;if(top<window.innerHeight-100){s.classList.add('visible');}});});
+
+// Auth state
+onAuthStateChanged(auth,user=>{
+  currentUser=user;
+  loadCart();
+  document.getElementById('login-btn').style.display=user?"none":"inline-block";
+  document.getElementById('signup-btn').style.display=user?"none":"inline-block";
+  document.getElementById('logout-btn').style.display=user?"inline-block":"none";
+});
+</script>
+</head>
+<body>
+<header>
+<h1 onclick="window.scrollTo({top:0, behavior:'smooth'})">FashionHub</h1>
+<nav>
+<button id="login-btn">Login</button>
+<button id="signup-btn">Signup</button>
+<button id="logout-btn">Logout</button>
+</nav>
+</header>
+<main>
+<section id="products">
+<h2>Featured Fashion Items</h2>
+</section>
+
+<section id="portfolio">
+<h2>About this Project</h2>
+<p>
+FashionHub is a fully functional e-commerce demo built with HTML, CSS, and Firebase. 
+It features user authentication, personalized carts, and a clean, responsive design. 
+This project demonstrates my skills in web development, Firebase integration, and UI/UX design.
+</p>
+<h2>Contact Me</h2>
+<div id="contacts">
+<p>Email: achandovalary2000@gmail.com</p>
+<p>Phone: +254 110408304</p>
+</div>
+</section>
+</main>
+</body>
+</html>
